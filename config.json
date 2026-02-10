@@ -51,7 +51,7 @@
         {
             "actionType": "checkText",
             "text": "個人出勤",
-            "timeout": 2000
+            "timeout": 20000
         },
         {
             "actionType": "click",
