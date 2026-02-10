@@ -40,6 +40,7 @@
         {
             "actionType": "type",
             "text": "{password}",
+            "needToDecrypt": true,
             "waitMs": 500
         },
         {

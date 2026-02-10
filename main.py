@@ -2,6 +2,7 @@ import json
 import re
 import time
 from datetime import datetime, time as dtime, timedelta
+import encrypt_utils
  
 # ===== 讀取設定與帳號 =====
 CFG = json.load(open("config.json", "r", encoding="utf-8"))
@@ -35,16 +36,20 @@ def _sleep_ms(ms):
  
 _placeholder_pattern = re.compile(r"\{([^\{\}]+)\}")
  
-def render_text_with_profile(template: str, profile: dict) -> str:
+def render_text_with_profile(template: str, profile: dict, need_to_decrypt: bool = False) -> str:
     """
     將 template 內的 {var} 以 profile['var'] 替換。
     - 未提供的變數：預設報錯（避免誤把敏感字串打出去）。
       若你想改成保留原樣或替換成空字串，可調整下面的行為。
     """
     def repl(m):
+        print("need_to_decrypt", type(need_to_decrypt))
         key = m.group(1)
         if key in profile:
-            return str(profile[key])
+            if need_to_decrypt == True:
+                return encrypt_utils.decrypt(str(profile[key]))
+            else:
+                return str(profile[key])
         # 允許常見別名
         alias_map = {
             "user": "account",
@@ -52,7 +57,11 @@ def render_text_with_profile(template: str, profile: dict) -> str:
             "pwd": "password",
         }
         if key in alias_map and alias_map[key] in profile:
-            return str(profile[alias_map[key]])
+            if need_to_decrypt == True:
+                print('in need_to_decrypt')
+                return encrypt_utils.decrypt(profile[alias_map[key]])
+            else:
+                return str(profile[alias_map[key]])
         raise KeyError(f"未知模板變數: '{key}'（來源: '{template}'）")
     return _placeholder_pattern.sub(repl, template)
  
@@ -119,8 +128,9 @@ def exec_scroll(selector_key: str, step_wait_ms: int | None, duration_ms: int | 
     _sleep_ms(step_wait_ms)
  
  
-def exec_type(text_template: str, profile: dict, step_wait_ms: int | None):
-    text = render_text_with_profile(text_template, profile)
+def exec_type(text_template: str, profile: dict, step_wait_ms: int | None, need_to_decrypt: bool = False):
+    text = render_text_with_profile(text_template, profile, need_to_decrypt)
+    print("render_text_with_profile", text)
     adb.input_text(text)
     _sleep_ms(step_wait_ms)
  
@@ -163,7 +173,7 @@ def run_steps_for_profile(profile: dict):
  
         elif at == "type":
             tpl = step.get("text", "")
-            exec_type(tpl, profile, wait_ms)
+            exec_type(tpl, profile, wait_ms, need_to_decrypt=step.get("needToDecrypt") or False)
  
         elif at == "checktext":
             target = step.get("text", "")

@@ -25,7 +25,7 @@ def _key_from_salt() -> bytes:
         raise ValueError("salt 必須是非空字串")
     return hashlib.sha256(_SALT.encode("utf-8")).digest()  # 32 bytes
 
-def encrypt_with_salt(plaintext: str) -> str:
+def encrypt(plaintext: str) -> str:
     """
     使用 AES-256-GCM 依據 salt 加密，回傳 base64 字串（含 nonce）。
     """
@@ -36,7 +36,7 @@ def encrypt_with_salt(plaintext: str) -> str:
     blob = nonce + ct
     return base64.urlsafe_b64encode(blob).decode("utf-8")
 
-def decrypt_with_salt(token_b64: str) -> str:
+def decrypt(token_b64: str) -> str:
     """
     用相同的 salt 解密 base64 字串。若 salt 錯、資料被竄改，會丟出例外。
     """
@@ -54,8 +54,8 @@ if __name__ == "__main__":
     # 簡單測試
     msg = "這是一段敏感字串 ABC-123"
 
-    enc = encrypt_with_salt(msg)
+    enc = encrypt(msg)
     print("ciphertext:", enc)
 
-    dec = decrypt_with_salt(enc)
+    dec = decrypt(enc)
     print("decrypted:", dec)
