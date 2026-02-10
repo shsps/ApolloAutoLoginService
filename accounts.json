@@ -1,0 +1,10 @@
+{
+    "default_profile": "demo",
+    "profiles": [
+        {
+            "alias": "userName",
+            "account": "account",
+            "password": "password"
+        }
+    ]
+}

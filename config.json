@@ -1,0 +1,88 @@
+{
+    "serial": "emulator-5554",
+    "app": {
+        "package": "com.example.target",
+        "activity": ".MainActivity"
+    },
+    "selectors": {
+        "accountClearBtn": {"x": 1000,"y": 550},
+        "accountField": {"x": 663,"y": 450},
+        "passwordField": {"x": 663,"y": 750},
+        "loginBtn": {"x": 663,"y": 1050},
+        "goToClockInBtn": {"x": 540,"y": 1550},
+        "clockInAndClockOutBtn": {"x": 540,"y": 1450},
+        "profileBtn": {"x": 1000,"y": 150},
+        "profileScrollDown": {"x1": 1000,"y1": 1450,"x2": 1000,"y2": 400},
+        "logoutBtn": {"x": 350,"y": 1400},
+        "logoutConfirmBtn": {"x": 700,"y": 1200}
+    },
+    "steps": [
+        {
+            "actionType": "click",
+            "selectors": "accountClearBtn",
+            "waitMs": 1000
+        },
+        {
+            "actionType": "click",
+            "selectors": "accountField",
+            "waitMs": 1000
+        },
+        {
+            "actionType": "type",
+            "text": "{account}",
+            "waitMs": 500
+        },
+        {
+            "actionType": "click",
+            "selectors": "passwordField",
+            "waitMs": 1000
+        },
+        {
+            "actionType": "type",
+            "text": "{password}",
+            "waitMs": 500
+        },
+        {
+            "actionType": "click",
+            "selectors": "loginBtn",
+            "waitMs": 3000
+        },
+        {
+            "actionType": "checkText",
+            "text": "個人出勤",
+            "timeout": 2000
+        },
+        {
+            "actionType": "click",
+            "selectors": "goToClockInBtn",
+            "waitMs": 5000
+        },
+        {
+            "actionType": "click",
+            "selectors": "clockInAndClockOutBtn",
+            "waitMs": 15000
+        },
+        {
+            "actionType": "click",
+            "selectors": "profileBtn",
+            "waitMs": 1000
+        },
+        {
+            "actionType": "scroll",
+            "selectors": "profileScrollDown",
+            "duraion": 300,
+            "waitMs": 1000
+        },
+        {
+            "actionType": "click",
+            "selectors": "logoutBtn",
+            "waitMs": 1000
+        },
+        {
+            "actionType": "click",
+            "selectors": "logoutConfirmBtn",
+            "waitMs": 10000
+        }
+    ],
+    "input_method": "adbkeyboard"
+}
