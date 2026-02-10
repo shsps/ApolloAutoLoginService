@@ -1,3 +1,7 @@
 *.xml
 accounts.json
 encrypt_utils.py
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
