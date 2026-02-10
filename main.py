@@ -43,7 +43,6 @@ def render_text_with_profile(template: str, profile: dict, need_to_decrypt: bool
       若你想改成保留原樣或替換成空字串，可調整下面的行為。
     """
     def repl(m):
-        print("need_to_decrypt", type(need_to_decrypt))
         key = m.group(1)
         if key in profile:
             if need_to_decrypt == True:
@@ -58,7 +57,6 @@ def render_text_with_profile(template: str, profile: dict, need_to_decrypt: bool
         }
         if key in alias_map and alias_map[key] in profile:
             if need_to_decrypt == True:
-                print('in need_to_decrypt')
                 return encrypt_utils.decrypt(profile[alias_map[key]])
             else:
                 return str(profile[alias_map[key]])
@@ -130,7 +128,6 @@ def exec_scroll(selector_key: str, step_wait_ms: int | None, duration_ms: int | 
  
 def exec_type(text_template: str, profile: dict, step_wait_ms: int | None, need_to_decrypt: bool = False):
     text = render_text_with_profile(text_template, profile, need_to_decrypt)
-    print("render_text_with_profile", text)
     adb.input_text(text)
     _sleep_ms(step_wait_ms)
  
