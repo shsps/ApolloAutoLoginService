@@ -33,7 +33,7 @@ TW_CAL = TaiwanCalendar()
 def _now():
     return datetime.now()
 
-def _in_window(now: datetime, start: dtime, end: dtime) -> bool:
+def _is_in_period(now: datetime, start: dtime, end: dtime) -> bool:
     t = now.time()
     return (t >= start) and (t < end)
  
@@ -97,7 +97,7 @@ def main():
             _last_evening_run_date = None
  
         # 早上視窗
-        if _in_window(now, MORNING_START, MORNING_END):
+        if _is_in_period(now, MORNING_START, MORNING_END):
             if _last_morning_run_date != today:
                 print(f"[{now:%Y-%m-%d %H:%M:%S}] Morning window hit. Running once...")
                 step_controller_instance.run_all_profiles_once()
@@ -107,7 +107,7 @@ def main():
                 continue
  
         # 晚上視窗
-        if _in_window(now, EVENING_START, EVENING_END):
+        if _is_in_period(now, EVENING_START, EVENING_END):
             if _last_evening_run_date != today:
                 print(f"[{now:%Y-%m-%d %H:%M:%S}] Evening window hit. Running once...")
                 step_controller_instance.run_all_profiles_once()
@@ -125,7 +125,8 @@ def main():
             candidates.append(t)
         next_tick = min(candidates)
         sleep_s = max(30, int((next_tick - now).total_seconds() // 2))
-        print("Next run will start after ", sleep_s, "second")
+        next_run_time = next_tick.strftime("%Y-%m-%d %H:%M:%S")
+        print(f"Next run will start after {sleep_s} second, next run time: {next_run_time}")
         time.sleep(sleep_s)
  
  

@@ -12,7 +12,7 @@
         "goToClockInBtn": {"x": 540,"y": 1550},
         "clockInAndClockOutBtn": {"x": 540,"y": 1450},
         "profileBtn": {"x": 1000,"y": 150},
-        "profileScrollDown": {"x1": 1000,"y1": 1450,"x2": 1000,"y2": 400},
+        "profileScrollDown": {"x1": 1000,"y1": 1450,"x2": 1000,"y2": 200},
         "logoutBtn": {"x": 350,"y": 1400},
         "logoutConfirmBtn": {"x": 700,"y": 1200}
     },
@@ -46,7 +46,7 @@
         {
             "actionType": "click",
             "selectors": "loginBtn",
-            "waitMs": 3000
+            "waitMs": 1000
         },
         {
             "actionType": "checkText",

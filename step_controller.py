@@ -10,6 +10,7 @@ class step_controller:
         self.ACC = acc
         self.CFG = cfg
         self.adb = adb
+        self.step_action_type_now = None
 
     def _sleep_ms(self, ms):
         if ms:
@@ -82,7 +83,6 @@ class step_controller:
             time.sleep(0.4)
         return False
     
-    # ===== 依 steps 執行（完全依照你新的 config） =====
     def exec_click(self, selector_key: str, step_wait_ms: int | None):
         sel = self.CFG["selectors"].get(selector_key)
         if not sel:
@@ -141,38 +141,38 @@ class step_controller:
     
     def run_steps_for_profile(self, profile: dict):
         self.init_adb()
-    
-        for i, step in enumerate(self.CFG.get("steps", []), start=1):
-            actionType = (step.get("actionType") or "")
-            selectors_key = step.get("selectors")  # 你的 steps 欄位名稱目前是 "selectors"（單一鍵值）
-            wait_ms = int(step.get("waitMs", 0) or 0)
-            dutation = None
-            value = None
-            timeout = None
-            print(f"[STEP {i:02d}] actionType={actionType} selectors={selectors_key} waitMs={wait_ms}")
-    
-            if actionType == "type":
-                value = step.get("text", "")
-            elif actionType == "typeWithSource":
-                value = self.render_text_with_profile(step.get("text", ""), profile, step.get("needToDecrypt", False))
-            elif actionType == "checkText":
-                value = step.get("text", "")
-                timeout = int(step.get("timeout", 3000) or 3000)
+        print(f"\n==== 開始執行 alias={profile.get('alias', '(no-alias)')} ====")
 
-            self.run_step(actionType, selectors_key, wait_ms, dutation, value, timeout)
-    
+        try:
+            for i, step in enumerate(self.CFG.get("steps", []), start=1):
+                actionType = (step.get("actionType") or "")
+                selectors_key = step.get("selectors")  # 你的 steps 欄位名稱目前是 "selectors"（單一鍵值）
+                wait_ms = int(step.get("waitMs", 0) or 0)
+                dutation = None
+                value = None
+                timeout = None
+                print(f"[STEP {i:02d}] actionType={actionType} selectors={selectors_key} waitMs={wait_ms}")
+        
+                if actionType == "type":
+                    value = step.get("text", "")
+                elif actionType == "typeWithSource":
+                    value = self.render_text_with_profile(step.get("text", ""), profile, step.get("needToDecrypt", False))
+                elif actionType == "checkText":
+                    value = step.get("text", "")
+                    timeout = int(step.get("timeout", 3000) or 3000)
+
+                self.run_step(actionType, selectors_key, wait_ms, dutation, value, timeout)
+        except Exception as e:
+            print(f"**** 失敗 alias={profile.get('alias', '(no-alias)')} step={i} error={e}")
+        else:
+            print(f"==== 成功 alias={profile.get('alias', '(no-alias)')} ====")
     
     def run_all_profiles_once(self):
         profiles = self.ACC.get("profiles", [])
         for p in profiles:
-            alias = p.get("alias", "(no-alias)")
-            try:
-                print(f"\n==== 開始執行 alias={alias} ====")
-                self.run_steps_for_profile(p)
-                print(f"==== 完成 alias={alias} ====")
-                time.sleep(0.3)
-            except Exception as e:
-                print(f"**** 失敗 alias={alias} error={e}")
+            self.run_steps_for_profile(p)
+            time.sleep(0.3)
+            
 
 
 if __name__ == "__main__":
@@ -185,4 +185,5 @@ if __name__ == "__main__":
     adb = adb_utils(CFG)
     _step_controller = step_controller(ACC, CFG, adb)
     _step_controller.init_adb()
-    _step_controller.run_step("click", "profileBtn", 1000)
+    texts = adb.capture_screen_texts()
+    print(texts)
