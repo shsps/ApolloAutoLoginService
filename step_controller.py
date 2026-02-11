@@ -10,7 +10,6 @@ class step_controller:
         self.ACC = acc
         self.CFG = cfg
         self.adb = adb
-        self.step_action_type_now = None
 
     def _sleep_ms(self, ms):
         if ms:
@@ -141,11 +140,13 @@ class step_controller:
     
     def run_steps_for_profile(self, profile: dict):
         self.init_adb()
+        step_action_type_now = None
         print(f"\n==== 開始執行 alias={profile.get('alias', '(no-alias)')} ====")
 
         try:
-            for i, step in enumerate(self.CFG.get("steps", []), start=1):
+            for i, step in enumerate(self.CFG.get("stepsLibrary", {}).get("clockInAndClockOut", {}).get("steps", []), start=1):
                 actionType = (step.get("actionType") or "")
+                step_action_type_now = actionType
                 selectors_key = step.get("selectors")  # 你的 steps 欄位名稱目前是 "selectors"（單一鍵值）
                 wait_ms = int(step.get("waitMs", 0) or 0)
                 dutation = None
@@ -163,7 +164,10 @@ class step_controller:
 
                 self.run_step(actionType, selectors_key, wait_ms, dutation, value, timeout)
         except Exception as e:
-            print(f"**** 失敗 alias={profile.get('alias', '(no-alias)')} step={i} error={e}")
+            if step_action_type_now == "checkText" and isinstance(e, TimeoutError):
+                pass
+            else:
+                print(f"**** 失敗 alias={profile.get('alias', '(no-alias)')} step={i} error={e}")
         else:
             print(f"==== 成功 alias={profile.get('alias', '(no-alias)')} ====")
     
@@ -185,5 +189,7 @@ if __name__ == "__main__":
     adb = adb_utils(CFG)
     _step_controller = step_controller(ACC, CFG, adb)
     _step_controller.init_adb()
-    texts = adb.capture_screen_texts()
-    print(texts)
+    _step_controller.run_step("click", "passwordField", 100)
+    _step_controller.run_step("click", "passwordField", 100)
+    time.sleep(1)
+    _step_controller.adb.input_keyevent(67)
