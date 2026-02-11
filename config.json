@@ -28,7 +28,7 @@
             "waitMs": 1000
         },
         {
-            "actionType": "type",
+            "actionType": "typeWithSource",
             "text": "{account}",
             "waitMs": 500
         },
@@ -38,7 +38,7 @@
             "waitMs": 1000
         },
         {
-            "actionType": "type",
+            "actionType": "typeWithSource",
             "text": "{password}",
             "needToDecrypt": true,
             "waitMs": 500
@@ -51,7 +51,7 @@
         {
             "actionType": "checkText",
             "text": "個人出勤",
-            "timeout": 20000
+            "timeout": 60000
         },
         {
             "actionType": "click",
