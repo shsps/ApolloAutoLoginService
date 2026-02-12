@@ -125,7 +125,7 @@ def main():
             candidates.append(t)
         next_tick = min(candidates)
         sleep_s = max(30, int((next_tick - now).total_seconds() // 2))
-        next_run_time = next_tick.strftime("%Y-%m-%d %H:%M:%S")
+        next_run_time = (next_tick + timedelta(seconds=sleep_s)).strftime("%Y-%m-%d %H:%M:%S")
         print(f"Next run will start after {sleep_s} second, next run time: {next_run_time}")
         time.sleep(sleep_s)
  
