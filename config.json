@@ -61,7 +61,14 @@
                 {
                     "actionType": "checkText",
                     "text": "個人出勤",
-                    "timeout": 60000
+                    "timeout": 60000,
+                    "timeoutStepName": "errorIfLoginFailed"
+                },
+                {
+                    "actionType": "checkText",
+                    "text": "你已經打過上下班卡",
+                    "timeout": 1000,
+                    "successStepName": "logout"
                 },
                 {
                     "actionType": "click",
@@ -99,12 +106,17 @@
         "errorIfLoginFailed": {
             "steps":[
                 {
+                    "actionType": "click",
+                    "selectors": "accountClearBtn",
+                    "waitMs": 1000
+                },
+                {
                     "actionType": "tripleClick",
                     "selectors": "passwordField",
                     "waitMs": 2000
                 },
                 {
-                    "actionType": "inputKeyevent",
+                    "actionType": "inputKeyEvent",
                     "keycode": 67,
                     "waitMs": 2000
                 }

@@ -3,9 +3,10 @@ import time
 import re
 from datetime import datetime, time as dtime, timedelta
 import encrypt_utils
+from adb_utils import adb_utils
 
 class step_controller:
-    def __init__(self, acc, cfg, adb):
+    def __init__(self, acc, cfg, adb: adb_utils):
         self._placeholder_pattern = re.compile(r"\{([^\{\}]+)\}")
         self.ACC = acc
         self.CFG = cfg
@@ -93,6 +94,33 @@ class step_controller:
     
         self.adb.tap(x, y)
         self._sleep_ms(step_wait_ms)
+
+    def exec_double_click(self, selector_key: str, step_wait_ms: int | None):
+        sel = self.CFG["selectors"].get(selector_key)
+        if not sel:
+            raise KeyError(f"找不到 selector '{selector_key}'")
+    
+        x, y = sel.get("x"), sel.get("y")
+        if x is None or y is None:
+            raise ValueError(f"selector '{selector_key}' 需要 x,y")
+    
+        self.adb.tap(x, y)
+        self.adb.tap(x, y)
+        self._sleep_ms(step_wait_ms)
+
+    def exec_triple_click(self, selector_key: str, step_wait_ms: int | None):
+        sel = self.CFG["selectors"].get(selector_key)
+        if not sel:
+            raise KeyError(f"找不到 selector '{selector_key}'")
+    
+        x, y = sel.get("x"), sel.get("y")
+        if x is None or y is None:
+            raise ValueError(f"selector '{selector_key}' 需要 x,y")
+    
+        self.adb.tap(x, y)
+        self.adb.tap(x, y)
+        self.adb.tap(x, y)
+        self._sleep_ms(step_wait_ms)
     
     def exec_scroll(self, selector_key: str, step_wait_ms: int | None, duration_ms: int | None):
         sel = self.CFG["selectors"].get(selector_key)
@@ -117,24 +145,44 @@ class step_controller:
     def exec_check_text(self, target_text: str, timeout_ms: int):
         ok = self.wait_for_text(target_text, timeout_ms=timeout_ms)
         print(f"  - checkText: '{target_text}' -> {ok}")
-        if not ok:
-            raise TimeoutError(f"等待文字 '{target_text}' 逾時（{timeout_ms} ms）")
+        return ok
+        # if not ok:
+        #     raise TimeoutError(f"等待文字 '{target_text}' 逾時（{timeout_ms} ms）")
+
+    def exec_input_key_event(self, keycode: int, step_wait_ms: int | None):
+        self.adb.input_key_event(keycode)
+        self._sleep_ms(step_wait_ms)
     
     def run_step(self, actionType: str, key: str, waitMs: int, dutation: int | None = None, value: str | None = None, timeout: int | None = None):
         if actionType == "click":
             self.exec_click(key, waitMs)
+
+        elif actionType == "doubleClick":
+            self.exec_double_click(key, waitMs)
+
+        elif actionType == "tripleClick":
+            self.exec_triple_click(key, waitMs)
+
         elif actionType == "scroll":
             self.exec_scroll(key, waitMs, dutation)
+
         elif actionType == "type" or actionType == "typeWithSource":
             if value is None:
                 raise ValueError("type 或 typeWithSource 步驟需要提供 text")
             self.exec_type(value, waitMs)
+
         elif actionType == "checkText":
             if value is None:
                 raise ValueError("checkText 步驟需要提供 text")
             if timeout is None:
                 raise ValueError("checkText 步驟需要提供 timeout")
             self.exec_check_text(value, timeout)
+
+        elif actionType == "inputKeyEvent":
+            if value is None:
+                raise ValueError("inputKeyEvent 步驟需要提供 keycode")
+            self.exec_input_key_event(value, waitMs)
+
         else:
             raise ValueError(f"不支援的 actionType='{actionType}'")
     
@@ -143,14 +191,16 @@ class step_controller:
             raise ValueError("steps 必須是 list")
 
         self.init_adb()
-        step_action_type_now = None
+        step_now = None
+        step_index = 0
         print(f"\n==== 開始執行 alias={profile.get('alias', '(no-alias)')} ====")
 
         try:
             for i, step in enumerate(steps, start=1):
+                step_now = step
+                step_index = i
                 actionType = (step.get("actionType") or "")
-                step_action_type_now = actionType
-                selectors_key = step.get("selectors")  # 你的 steps 欄位名稱目前是 "selectors"（單一鍵值）
+                selectors_key = step.get("selectors") 
                 wait_ms = int(step.get("waitMs", 0) or 0)
                 dutation = None
                 value = None
@@ -164,11 +214,13 @@ class step_controller:
                 elif actionType == "checkText":
                     value = step.get("text", "")
                     timeout = int(step.get("timeout", 3000) or 3000)
+                elif actionType == "inputKeyEvent":
+                    value = int(step.get("keycode", 0))
 
                 self.run_step(actionType, selectors_key, wait_ms, dutation, value, timeout)
         except Exception as e:
-            if step_action_type_now == "checkText" and isinstance(e, TimeoutError):
-                pass
+            if step_now.get("timeoutStepName"):
+                self.run_steps_for_profile(profile, self.CFG.get("stepsLibrary", {}).get(step_now.get("timeoutStepName"), {}).get("steps", []))
             else:
                 print(f"**** 失敗 alias={profile.get('alias', '(no-alias)')} step={i} error={e}")
         else:
@@ -192,5 +244,23 @@ if __name__ == "__main__":
     adb = adb_utils(CFG)
     _step_controller = step_controller(ACC, CFG, adb)
     _step_controller.init_adb()
-    _step_controller.run_steps_for_profile(ACC.get("profiles", [])[0], CFG.get("stepsLibrary", {}).get("clockInAndClockOut", {}).get("steps", []))
+    texts = _step_controller._get_all_screen_texts_once()
+    print(texts)
     
+
+'''
+目前登入完後會有兩種狀況
+情況一: 要去打上班卡
+如果沒有出現「你已經打過上班卡」就正常執行步驟
+如果出現「你已經打過上班卡」就執行登出步驟換下一個人
+
+情況二: 要去打下班卡
+如果沒有出現「你已經打過上下班卡」就正常執行步驟
+如果出現「你已經打過上下班卡」就執行登出步驟換下一個人
+
+TODO:
+1. checkText 要找文字，如果找到會繼續往下執行
+2. checkText 要找文字，如果找到就跳到別的步驟
+3. checkText 不要找到某段文字，如果找到了就跳到別的步驟
+4. checkText 不要找到某段文字，如果沒找到就繼續往下執行
+'''
