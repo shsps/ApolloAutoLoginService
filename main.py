@@ -13,7 +13,7 @@ adb = adb_utils(CFG)
 from step_controller import step_controller
 step_controller_instance = step_controller(ACC, CFG, adb)
 
-TEST_RUN = True
+TEST_RUN = False
 MORNING_START = dtime(8, 30)
 MORNING_END = dtime(9, 30)
 # 怕工作時間不足，下班時間多延後五分鐘
