@@ -138,13 +138,16 @@ class step_controller:
         else:
             raise ValueError(f"不支援的 actionType='{actionType}'")
     
-    def run_steps_for_profile(self, profile: dict):
+    def run_steps_for_profile(self, profile: dict, steps: list):
+        if type(steps) is not list:
+            raise ValueError("steps 必須是 list")
+
         self.init_adb()
         step_action_type_now = None
         print(f"\n==== 開始執行 alias={profile.get('alias', '(no-alias)')} ====")
 
         try:
-            for i, step in enumerate(self.CFG.get("stepsLibrary", {}).get("clockInAndClockOut", {}).get("steps", []), start=1):
+            for i, step in enumerate(steps, start=1):
                 actionType = (step.get("actionType") or "")
                 step_action_type_now = actionType
                 selectors_key = step.get("selectors")  # 你的 steps 欄位名稱目前是 "selectors"（單一鍵值）
@@ -174,7 +177,7 @@ class step_controller:
     def run_all_profiles_once(self):
         profiles = self.ACC.get("profiles", [])
         for p in profiles:
-            self.run_steps_for_profile(p)
+            self.run_steps_for_profile(p, self.CFG.get("stepsLibrary", {}).get("clockInAndClockOut", {}).get("steps", []))
             time.sleep(0.3)
             
 
@@ -189,7 +192,5 @@ if __name__ == "__main__":
     adb = adb_utils(CFG)
     _step_controller = step_controller(ACC, CFG, adb)
     _step_controller.init_adb()
-    _step_controller.run_step("click", "passwordField", 100)
-    _step_controller.run_step("click", "passwordField", 100)
-    time.sleep(1)
-    _step_controller.adb.input_keyevent(67)
+    _step_controller.run_steps_for_profile(ACC.get("profiles", [])[0], CFG.get("stepsLibrary", {}).get("clockInAndClockOut", {}).get("steps", []))
+    

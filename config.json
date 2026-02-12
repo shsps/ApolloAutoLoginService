@@ -5,6 +5,8 @@
         "activity": ".MainActivity"
     },
     "selectors": {
+        "scrollUp": {"x1": 663,"y1": 200,"x2": 663,"y2": 1000},
+        "scrollDown": {"x1": 663,"y1": 1000,"x2": 663,"y2": 200},
         "accountClearBtn": {"x": 1000,"y": 550},
         "accountField": {"x": 663,"y": 450},
         "passwordField": {"x": 50,"y": 750},
@@ -19,6 +21,12 @@
     "stepsLibrary": {
         "clockInAndClockOut": {
             "steps":[
+                {
+                    "actionType": "scroll",
+                    "selectors": "scrollUp",
+                    "duraion": 300,
+                    "waitMs": 500
+                },
                 {
                     "actionType": "click",
                     "selectors": "accountClearBtn",
@@ -99,6 +107,31 @@
                     "actionType": "inputKeyevent",
                     "keycode": 67,
                     "waitMs": 2000
+                }
+            ]
+        },
+        "logout": {
+            "steps":[
+                {
+                    "actionType": "click",
+                    "selectors": "profileBtn",
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "scroll",
+                    "selectors": "profileScrollDown",
+                    "duraion": 300,
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "click",
+                    "selectors": "logoutBtn",
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "click",
+                    "selectors": "logoutConfirmBtn",
+                    "waitMs": 10000
                 }
             ]
         }

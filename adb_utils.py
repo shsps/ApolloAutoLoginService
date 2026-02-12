@@ -58,7 +58,7 @@ class adb_utils:
             safe = txt.replace(" ", "%s")
             self.sh(f"input text {safe}")
 
-    def input_keyevent(self, keycode):
+    def input_key_event(self, keycode):
         if keycode is None:
             raise ValueError("keycode is null")
         if keycode < 0 or keycode > 10000:
