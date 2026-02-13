@@ -77,9 +77,9 @@ class step_controller:
                 texts = self._get_all_screen_texts_once()
             except Exception:
                 texts = []
+            print(texts)
             if any(text in t for t in texts):
                 return True
-            print(texts)
             time.sleep(0.4)
         return False
     
@@ -153,86 +153,156 @@ class step_controller:
         self.adb.input_key_event(keycode)
         self._sleep_ms(step_wait_ms)
     
-    def run_step(self, actionType: str, key: str, waitMs: int, dutation: int | None = None, value: str | None = None, timeout: int | None = None):
+    def run_step(
+        self,
+        actionType: str,
+        key: str,
+        waitMs: int,
+        duration: int | None = None,
+        value: str | None = None,
+        timeout: int | None = None,
+        *,
+        condition: str | None = None,
+        on_true: dict | None = None,
+        on_false: dict | None = None,
+    ) -> dict:
+        """
+        回傳流程控制：
+        {"action": "continue"} 或 {"action": "goto", "stepsName": "..."}
+        """
         if actionType == "click":
             self.exec_click(key, waitMs)
+            return {"action": "continue"}
 
         elif actionType == "doubleClick":
             self.exec_double_click(key, waitMs)
+            return {"action": "continue"}
 
         elif actionType == "tripleClick":
             self.exec_triple_click(key, waitMs)
+            return {"action": "continue"}
 
         elif actionType == "scroll":
-            self.exec_scroll(key, waitMs, dutation)
+            self.exec_scroll(key, waitMs, duration)
+            return {"action": "continue"}
 
-        elif actionType == "type" or actionType == "typeWithSource":
+        elif actionType in ("type", "typeWithSource"):
             if value is None:
-                raise ValueError("type 或 typeWithSource 步驟需要提供 text")
+                raise ValueError("type / typeWithSource 需要提供 text")
             self.exec_type(value, waitMs)
+            return {"action": "continue"}
 
         elif actionType == "checkText":
             if value is None:
-                raise ValueError("checkText 步驟需要提供 text")
+                raise ValueError("checkText 需要提供 text")
             if timeout is None:
-                raise ValueError("checkText 步驟需要提供 timeout")
-            self.exec_check_text(value, timeout)
+                raise ValueError("checkText 需要提供 timeout")
+
+            found = self.exec_check_text(value, timeout)
+            cond = (condition or "exists").lower()
+            if cond not in ("exists", "notexists"):
+                raise ValueError("checkText.condition 僅允許 'exists' 或 'notExists'")
+
+            condition_met = found if cond == "exists" else (not found)
+            branch = on_true if condition_met else on_false
+
+            if isinstance(branch, dict) and branch.get("action") == "goto":
+                steps_name = branch.get("stepsName")
+                if not steps_name:
+                    raise ValueError("onTrue/onFalse.action=goto 需要提供 stepsName")
+                return {"action": "goto", "stepsName": steps_name}
+
+            # 預設：繼續
+            return {"action": "continue"}
 
         elif actionType == "inputKeyEvent":
             if value is None:
-                raise ValueError("inputKeyEvent 步驟需要提供 keycode")
+                raise ValueError("inputKeyEvent 需要提供 keycode")
             self.exec_input_key_event(value, waitMs)
+            return {"action": "continue"}
 
         else:
             raise ValueError(f"不支援的 actionType='{actionType}'")
     
-    def run_steps_for_profile(self, profile: dict, steps: list):
-        if type(steps) is not list:
-            raise ValueError("steps 必須是 list")
-
+    def run_steps_for_profile(self, profile: dict, stepsName: str):
         self.init_adb()
-        step_now = None
-        step_index = 0
-        print(f"\n==== 開始執行 alias={profile.get('alias', '(no-alias)')} ====")
-
+        print(f"\n==== 開始執行 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} ====")
         try:
-            for i, step in enumerate(steps, start=1):
-                step_now = step
-                step_index = i
+            steps = self.CFG.get("stepsLibrary", {}).get(stepsName, {}).get("steps", [])
+            if type(steps) is not list:
+                raise ValueError(f"stepsLibrary '{stepsName}' 不存在或 steps 為空")
+            i = 0
+            while i < len(steps):
+                step = steps[i]
                 actionType = (step.get("actionType") or "")
-                selectors_key = step.get("selectors") 
+                selectors_key = step.get("selectors")
                 wait_ms = int(step.get("waitMs", 0) or 0)
-                dutation = None
+
+                # 解析參數
                 value = None
                 timeout = None
-                print(f"[STEP {i:02d}] actionType={actionType} selectors={selectors_key} waitMs={wait_ms}")
-        
+                duration_ms = None
+
                 if actionType == "type":
                     value = step.get("text", "")
+
                 elif actionType == "typeWithSource":
-                    value = self.render_text_with_profile(step.get("text", ""), profile, step.get("needToDecrypt", False))
+                    value = self.render_text_with_profile(
+                        step.get("text", ""),
+                        profile,
+                        step.get("needToDecrypt", False)
+                    )
+
                 elif actionType == "checkText":
                     value = step.get("text", "")
                     timeout = int(step.get("timeout", 3000) or 3000)
+
                 elif actionType == "inputKeyEvent":
                     value = int(step.get("keycode", 0))
 
-                self.run_step(actionType, selectors_key, wait_ms, dutation, value, timeout)
+                elif actionType == "scroll":
+                    duration_ms = int(step.get("duration", 0) or 0)  # ✅ 改用正確拼字
+
+                print(f"[STEP {i+1:02d}] actionType={actionType} selectors={selectors_key} waitMs={wait_ms}")
+
+                ctrl = self.run_step(
+                    actionType, selectors_key, wait_ms,
+                    duration=duration_ms,
+                    value=value,
+                    timeout=timeout,
+                    condition=step.get("condition"),
+                    on_true=step.get("onTrue"),
+                    on_false=step.get("onFalse"),
+                )
+
+                if ctrl.get("action") == "goto":
+                    target = ctrl.get("stepsName")
+                    lib = self.CFG.get("stepsLibrary", {}).get(target, {})
+                    next_steps = lib.get("steps", [])
+                    if not next_steps:
+                        raise KeyError(f"stepsLibrary '{target}' 不存在或 steps 為空")
+                    # 遞迴執行後直接返回，避免繼續跑當前流程
+                    self.run_steps_for_profile(profile, target)
+                    return
+
+                # 繼續下一步
+                i += 1
+
+            print(f"==== 成功 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} ====")
+
         except Exception as e:
-            if step_now.get("timeoutStepName"):
-                self.run_steps_for_profile(profile, self.CFG.get("stepsLibrary", {}).get(step_now.get("timeoutStepName"), {}).get("steps", []))
-            else:
-                print(f"**** 失敗 alias={profile.get('alias', '(no-alias)')} step={i} error={e}")
-        else:
-            print(f"==== 成功 alias={profile.get('alias', '(no-alias)')} ====")
+            print(f"**** 失敗 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} error={e}")
+
     
-    def run_all_profiles_once(self):
+    def run_all_profiles_once(self, isClockIn: bool):
         profiles = self.ACC.get("profiles", [])
         for p in profiles:
-            self.run_steps_for_profile(p, self.CFG.get("stepsLibrary", {}).get("clockInAndClockOut", {}).get("steps", []))
-            time.sleep(0.3)
-            
-
+            self.run_steps_for_profile(p, "signIn")
+            if isClockIn:
+                self.run_steps_for_profile(p, "clockIn")
+            else:
+                self.run_steps_for_profile(p, "clockOut")
+            time.sleep(0.3)            
 
 if __name__ == "__main__":
     # ===== 讀取設定與帳號 =====
@@ -246,21 +316,3 @@ if __name__ == "__main__":
     _step_controller.init_adb()
     texts = _step_controller._get_all_screen_texts_once()
     print(texts)
-    
-
-'''
-目前登入完後會有兩種狀況
-情況一: 要去打上班卡
-如果沒有出現「你已經打過上班卡」就正常執行步驟
-如果出現「你已經打過上班卡」就執行登出步驟換下一個人
-
-情況二: 要去打下班卡
-如果沒有出現「你已經打過上下班卡」就正常執行步驟
-如果出現「你已經打過上下班卡」就執行登出步驟換下一個人
-
-TODO:
-1. checkText 要找文字，如果找到會繼續往下執行
-2. checkText 要找文字，如果找到就跳到別的步驟
-3. checkText 不要找到某段文字，如果找到了就跳到別的步驟
-4. checkText 不要找到某段文字，如果沒找到就繼續往下執行
-'''
