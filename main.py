@@ -21,6 +21,11 @@ EVENING_END = dtime(18, 30)
 # 每日執行狀態
 _last_morning_run_date = None
 _last_evening_run_date = None
+
+
+# NEW: 引入台灣假日套件
+from taiwan_holidays.taiwan_calendar import TaiwanCalendar
+TW_CAL = TaiwanCalendar()
  
 # ===== 小工具 =====
 def _now():
@@ -206,6 +211,23 @@ def next_run_time(now):
     t = (now + timedelta(days=1)).replace(hour=8, minute=30, second=0, microsecond=0)
     return t
 
+def _should_skip_today(now: datetime) -> bool:
+    """
+    使用 taiwan-holidays 的 TaiwanCalendar 判定今天是否「非工作日」。
+    這裡改用 iter_workdays(start_dt, end_dt) 並傳入同一天的起訖 datetime，
+    避免直接餵 date 造成型別錯誤。
+    """
+    d = now.date()
+    start_dt = datetime.combine(d, dtime.min)  # 00:00:00
+    end_dt   = datetime.combine(d, dtime.max)  # 23:59:59.999999
+
+    try:
+        # 若今天是工作日，iter_workdays 會在 [start_dt, end_dt] 範圍內吐出該日一次
+        is_workday = any(TW_CAL.iter_workdays(start_dt, end_dt))
+        return not is_workday  # True → 今天要跳過（假日/周末/調整放假）
+    except Exception:
+        # 保守處理：發生例外時視為跳過，避免誤打卡
+        return True
  
 def main():
     global _last_morning_run_date, _last_evening_run_date
@@ -216,6 +238,15 @@ def main():
         now = _now()
         today = now.date()
         print("The time is ", now)
+
+        # ==== 新增：若今天不是工作日（含周末/國定假日/調整放假），整天跳過 ====
+        if _should_skip_today(now):
+            # 睡到明天 00:05 再繼續（避開跨日瞬間抖動）
+            tomorrow = (now + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
+            sleep_s = max(30, int((tomorrow - now).total_seconds()))
+            print(f"[{now:%Y-%m-%d %H:%M:%S}] Skip day (TW holiday/weekend). Sleep {sleep_s}s.")
+            time.sleep(sleep_s)
+            continue
  
         # ==== 新增：跨天重置（確保隔天能再跑一次） ====
         if _last_morning_run_date is not None and _last_morning_run_date != today:
