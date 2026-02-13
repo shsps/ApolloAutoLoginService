@@ -19,12 +19,12 @@
         "logoutConfirmBtn": {"x": 700,"y": 1200}
     },
     "stepsLibrary": {
-        "clockInAndClockOut": {
+        "signIn": {
             "steps":[
                 {
                     "actionType": "scroll",
                     "selectors": "scrollUp",
-                    "duraion": 300,
+                    "duration": 300,
                     "waitMs": 500
                 },
                 {
@@ -57,11 +57,27 @@
                     "actionType": "click",
                     "selectors": "loginBtn",
                     "waitMs": 1000
-                },
+                }
+            ]
+        },
+        "clockIn": {
+            "steps":[
                 {
                     "actionType": "checkText",
                     "text": "個人出勤",
-                    "timeout": 60000
+                    "timeout": 60000,
+                    "condition": "exists",
+                    "onTrue":  { "action": "continue" },
+                    "onFalse": { "action": "goto", "stepsName": "errorIfLoginFailed" }
+
+                },
+                {
+                    "actionType": "checkText",
+                    "text": "下班了！\n定位打卡",
+                    "timeout": 2000,
+                    "condition": "notExists",
+                    "onTrue":  { "action": "continue" },
+                    "onFalse": { "action": "goto", "stepsName": "logout" }
                 },
                 {
                     "actionType": "click",
@@ -81,7 +97,59 @@
                 {
                     "actionType": "scroll",
                     "selectors": "profileScrollDown",
-                    "duraion": 300,
+                    "duration": 300,
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "click",
+                    "selectors": "logoutBtn",
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "click",
+                    "selectors": "logoutConfirmBtn",
+                    "waitMs": 10000
+                }
+            ]
+        },
+        "clockOut": {
+            "steps":[
+                {
+                    "actionType": "checkText",
+                    "text": "個人出勤",
+                    "timeout": 60000,
+                    "condition": "exists",
+                    "onTrue":  { "action": "continue" },
+                    "onFalse": { "action": "goto", "stepsName": "errorIfLoginFailed" }
+
+                },
+                {
+                    "actionType": "checkText",
+                    "text": "您已經打過上下班卡",
+                    "timeout": 2000,
+                    "condition": "notExists",
+                    "onTrue":  { "action": "continue" },
+                    "onFalse": { "action": "goto", "stepsName": "logout" }
+                },
+                {
+                    "actionType": "click",
+                    "selectors": "goToClockInBtn",
+                    "waitMs": 5000
+                },
+                {
+                    "actionType": "click",
+                    "selectors": "clockInAndClockOutBtn",
+                    "waitMs": 15000
+                },
+                {
+                    "actionType": "click",
+                    "selectors": "profileBtn",
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "scroll",
+                    "selectors": "profileScrollDown",
+                    "duration": 300,
                     "waitMs": 1000
                 },
                 {
@@ -99,12 +167,17 @@
         "errorIfLoginFailed": {
             "steps":[
                 {
+                    "actionType": "click",
+                    "selectors": "accountClearBtn",
+                    "waitMs": 1000
+                },
+                {
                     "actionType": "tripleClick",
                     "selectors": "passwordField",
                     "waitMs": 2000
                 },
                 {
-                    "actionType": "inputKeyevent",
+                    "actionType": "inputKeyEvent",
                     "keycode": 67,
                     "waitMs": 2000
                 }
@@ -120,7 +193,7 @@
                 {
                     "actionType": "scroll",
                     "selectors": "profileScrollDown",
-                    "duraion": 300,
+                    "duration": 300,
                     "waitMs": 1000
                 },
                 {

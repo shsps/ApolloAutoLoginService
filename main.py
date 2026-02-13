@@ -73,7 +73,7 @@ def main():
  
     print("Scheduler started: will run once in 08:30–09:30 and once in 17:30–18:30 daily. (Ctrl+C to exit)")
     if TEST_RUN:
-        step_controller_instance.run_all_profiles_once()
+        step_controller_instance.run_all_profiles_once(False)
         pass
  
     while True:
@@ -100,7 +100,7 @@ def main():
         if _is_in_period(now, MORNING_START, MORNING_END):
             if _last_morning_run_date != today:
                 print(f"[{now:%Y-%m-%d %H:%M:%S}] Morning window hit. Running once...")
-                step_controller_instance.run_all_profiles_once()
+                step_controller_instance.run_all_profiles_once(True)
                 _last_morning_run_date = today
             else:
                 time.sleep(15)
@@ -110,7 +110,7 @@ def main():
         if _is_in_period(now, EVENING_START, EVENING_END):
             if _last_evening_run_date != today:
                 print(f"[{now:%Y-%m-%d %H:%M:%S}] Evening window hit. Running once...")
-                step_controller_instance.run_all_profiles_once()
+                step_controller_instance.run_all_profiles_once(False)
                 _last_evening_run_date = today
             else:
                 time.sleep(15)
