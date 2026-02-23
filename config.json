@@ -7,16 +7,16 @@
     "selectors": {
         "scrollUp": {"x1": 663,"y1": 200,"x2": 663,"y2": 1000},
         "scrollDown": {"x1": 663,"y1": 1000,"x2": 663,"y2": 200},
-        "accountClearBtn": {"x": 1000,"y": 550},
+        "accountClearBtn": {"x": 1050,"y": 450},
         "accountField": {"x": 663,"y": 450},
-        "passwordField": {"x": 50,"y": 750},
-        "loginBtn": {"x": 663,"y": 1050},
-        "goToClockInBtn": {"x": 540,"y": 1550},
-        "clockInAndClockOutBtn": {"x": 540,"y": 1450},
-        "profileBtn": {"x": 1000,"y": 150},
+        "passwordField": {"x": 50,"y": 550},
+        "loginBtn": {"x": 663,"y": 750},
+        "goToClockInBtn": {"x": 540,"y": 1350},
+        "clockInAndClockOutBtn": {"x": 540,"y": 1550},
+        "profileBtn": {"x": 1050,"y": 100},
         "profileScrollDown": {"x1": 1000,"y1": 1450,"x2": 1000,"y2": 200},
-        "logoutBtn": {"x": 350,"y": 1400},
-        "logoutConfirmBtn": {"x": 700,"y": 1200}
+        "logoutBtn": {"x": 350,"y": 1700},
+        "logoutConfirmBtn": {"x": 950,"y": 1050}
     },
     "stepsLibrary": {
         "signIn": {
@@ -209,5 +209,5 @@
             ]
         }
     },
-    "input_method": "adbkeyboard"
+    "input_method": "default"
 }
