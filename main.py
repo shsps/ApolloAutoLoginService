@@ -119,9 +119,10 @@ def main():
         now = _now()
         today = now.date()
         print("The time is ", now)
+        backend_client.connect()
 
         # ==== 新增：若今天不是工作日（含周末/國定假日/調整放假），整天跳過 ====
-        if backend_should_punch_today(now):
+        if not backend_should_punch_today(now):
             # 睡到明天 00:05 再繼續（避開跨日瞬間抖動）
             tomorrow = (now + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
             sleep_s = max(30, int((tomorrow - now).total_seconds()))

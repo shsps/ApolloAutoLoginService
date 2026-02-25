@@ -25,12 +25,15 @@ class BackendClient:
         return resp.json()
 
     def should_punch_today(self, date: str | None = None) -> dict:
+        print('in')
         headers = {"X-Service-Token": self.service_token}
         params = {}
         if date:
             params["date"] = date
 
+        print('client', self.client)
         resp = self.client.get(f"{self.base_url}/service/should-punch-today", headers=headers, params=params)
+        print('resp', resp.json())
         resp.raise_for_status()
         return resp.json()
 
