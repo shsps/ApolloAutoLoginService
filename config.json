@@ -50,7 +50,7 @@
                 {
                     "actionType": "typeWithSource",
                     "text": "{password}",
-                    "needToDecrypt": true,
+                    "needToDecrypt": false,
                     "waitMs": 500
                 },
                 {
@@ -139,7 +139,7 @@
                 {
                     "actionType": "click",
                     "selectors": "clockInAndClockOutBtn",
-                    "waitMs": 15000
+                    "waitMs": 10000
                 },
                 {
                     "actionType": "click",
@@ -160,7 +160,7 @@
                 {
                     "actionType": "click",
                     "selectors": "logoutConfirmBtn",
-                    "waitMs": 10000
+                    "waitMs": 2000
                 }
             ]
         },
