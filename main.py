@@ -1,7 +1,10 @@
 import json
 import time
 from datetime import datetime, time as dtime, timedelta
+from settings import BACKEND_BASE_URL, BACKEND_SERVICE_TOKEN
+from backend_client import BackendClient
  
+backend_client = BackendClient(BACKEND_BASE_URL, BACKEND_SERVICE_TOKEN)
 # ===== 讀取設定與帳號 =====
 CFG = json.load(open("config.json", "r", encoding="utf-8"))
 ACC = json.load(open("accounts.json", "r", encoding="utf-8"))
@@ -11,7 +14,7 @@ from adb_utils import adb_utils
 adb = adb_utils(CFG)
 
 from step_controller import step_controller
-step_controller_instance = step_controller(ACC, CFG, adb)
+# step_controller_instance = step_controller(ACC, CFG, adb)
 
 TEST_RUN = False
 MORNING_START = dtime(8, 30)
@@ -67,14 +70,50 @@ def _should_skip_today(now: datetime) -> bool:
     except Exception:
         # 保守處理：發生例外時視為跳過，避免誤打卡
         return True
+
+def fetch_acc_from_backend(now: datetime, period: str = "morning"):
+    """
+    向後端 /service/punch-today 取得今日可打卡清單，直接代替 ACC。
+    你說你已經修改過後端 punch-today 的回應格式，所以這裡就直接回傳 resp.json() 當 ACC。
+    """
+    date_str = now.strftime("%Y-%m-%d")
+    try:
+        acc = backend_client.get_punch_today_list(date_str, period)  # or backend_client.get_punch_today_list()
+        if acc is None:
+            return []
+        return acc
+    except Exception as e:
+        print(f"[Backend] fetch punch-today failed: {e}")
+        return []
+
+def backend_should_punch_today(now: datetime) -> bool:
+    """
+    透過後端 should-punch-today 判斷是否需要整天跑打卡。
+    True = 今天要打卡；False = 週末/台灣假日整天跳過
+    """
+    date_str = now.strftime("%Y-%m-%d")
+    try:
+        gate = backend_client.should_punch_today(date_str)  # {"should_punch": bool, "reason": "..."}
+        print('Gate', gate)
+        return bool(gate.get("should_punch", False))
+    except Exception as e:
+        print(f"[Backend] should-punch-today failed: {e}")
+        # 保守：失敗就跳過，避免誤打卡
+        return False
  
 def main():
     global _last_morning_run_date, _last_evening_run_date
  
     print("Scheduler started: will run once in 08:30–09:30 and once in 17:30–18:30 daily. (Ctrl+C to exit)")
     if TEST_RUN:
+        now = _now()
+        backend_client.connect()
+        backend_should_punch_today(now)
+        ACC = fetch_acc_from_backend(now, period="evening")
+        step_controller_instance = step_controller(ACC, CFG, adb, backend_client=backend_client)
         step_controller_instance.run_all_profiles_once(False)
-        pass
+        backend_client.close()
+        exit(0)
  
     while True:
         now = _now()
@@ -82,7 +121,7 @@ def main():
         print("The time is ", now)
 
         # ==== 新增：若今天不是工作日（含周末/國定假日/調整放假），整天跳過 ====
-        if _should_skip_today(now):
+        if backend_should_punch_today(now):
             # 睡到明天 00:05 再繼續（避開跨日瞬間抖動）
             tomorrow = (now + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
             sleep_s = max(30, int((tomorrow - now).total_seconds()))
@@ -100,7 +139,22 @@ def main():
         if _is_in_period(now, MORNING_START, MORNING_END):
             if _last_morning_run_date != today:
                 print(f"[{now:%Y-%m-%d %H:%M:%S}] Morning window hit. Running once...")
+
+                # ✅ 1) 先從後端拿今天清單（代替 ACC）
+                ACC = fetch_acc_from_backend(now, period="morning")
+
+                if not ACC:
+                    print(f"[{now:%Y-%m-%d %H:%M:%S}] No users to punch today (ACC empty). Skip.")
+                    _last_morning_run_date = today
+                    time.sleep(15)
+                    continue
+
+                # ✅ 2) 用最新 ACC 重建 controller（避免吃到舊資料）
+                step_controller_instance = step_controller(ACC, CFG, adb, backend_client=backend_client)
+
+                # ✅ 3) 開始跑
                 step_controller_instance.run_all_profiles_once(True)
+
                 _last_morning_run_date = today
             else:
                 time.sleep(15)
@@ -110,7 +164,18 @@ def main():
         if _is_in_period(now, EVENING_START, EVENING_END):
             if _last_evening_run_date != today:
                 print(f"[{now:%Y-%m-%d %H:%M:%S}] Evening window hit. Running once...")
+
+                ACC = fetch_acc_from_backend(now, period="evening")
+
+                if not ACC:
+                    print(f"[{now:%Y-%m-%d %H:%M:%S}] No users to punch today (ACC empty). Skip.")
+                    _last_evening_run_date = today
+                    time.sleep(15)
+                    continue
+
+                step_controller_instance = step_controller(ACC, CFG, adb, backend_client=backend_client)
                 step_controller_instance.run_all_profiles_once(False)
+
                 _last_evening_run_date = today
             else:
                 time.sleep(15)
@@ -127,8 +192,12 @@ def main():
         sleep_s = max(30, int((next_tick - now).total_seconds() // 2))
         next_run_time = (now + timedelta(seconds=sleep_s)).strftime("%Y-%m-%d %H:%M:%S")
         print(f"Next run will start after {sleep_s} second, next run time: {next_run_time}")
+        backend_client.close()
         time.sleep(sleep_s)
  
  
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:
+        backend_client.close()

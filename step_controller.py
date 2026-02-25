@@ -4,13 +4,15 @@ import re
 from datetime import datetime, time as dtime, timedelta
 import encrypt_utils
 from adb_utils import adb_utils
+from backend_client import BackendClient
 
 class step_controller:
-    def __init__(self, acc, cfg, adb: adb_utils):
+    def __init__(self, acc, cfg, adb: adb_utils, backend_client: BackendClient):
         self._placeholder_pattern = re.compile(r"\{([^\{\}]+)\}")
         self.ACC = acc
         self.CFG = cfg
         self.adb = adb
+        self.backend_client: BackendClient = backend_client
 
     def _sleep_ms(self, ms):
         if ms:
@@ -281,6 +283,9 @@ class step_controller:
                     next_steps = lib.get("steps", [])
                     if not next_steps:
                         raise KeyError(f"stepsLibrary '{target}' 不存在或 steps 為空")
+
+                    if stepsName == "errorIfLoginFailed":
+                        self.backend_client.report_punch_result(profile.get("id"), datetime.now().strftime("%Y-%m-%d"), "fail", reason="errorIfLoginFailed", message="...")
                     # 遞迴執行後直接返回，避免繼續跑當前流程
                     self.run_steps_for_profile(profile, target)
                     return
@@ -289,9 +294,12 @@ class step_controller:
                 i += 1
 
             print(f"==== 成功 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} ====")
+            return True
 
         except Exception as e:
             print(f"**** 失敗 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} error={e}")
+            self.backend_client.report_punch_result(profile.get("id"), datetime.now().strftime("%Y-%m-%d"), "fail", reason=str(e), message="...")
+            return False
 
     
     def run_all_profiles_once(self, isClockIn: bool):
@@ -299,9 +307,14 @@ class step_controller:
         for p in profiles:
             self.run_steps_for_profile(p, "signIn")
             if isClockIn:
-                self.run_steps_for_profile(p, "clockIn")
+                clock_in_result = self.run_steps_for_profile(p, "clockIn")
+                if clock_in_result:
+                    self.backend_client.report_punch_result(p.get("id"), datetime.now().strftime("%Y-%m-%d"), "morning", "success", reason="ok", message="...")
             else:
-                self.run_steps_for_profile(p, "clockOut")
+                clock_out_result = self.run_steps_for_profile(p, "clockOut")
+                if clock_out_result:
+                    self.backend_client.report_punch_result(p.get("id"), datetime.now().strftime("%Y-%m-%d"), "evening", "success", reason="ok", message="...")
+
             time.sleep(0.3)            
 
 if __name__ == "__main__":
