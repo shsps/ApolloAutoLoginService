@@ -325,7 +325,7 @@ if __name__ == "__main__":
     # 依你目前的 adb_utils 用法建立實例
     from adb_utils import adb_utils
     adb = adb_utils(CFG)
-    _step_controller = step_controller(ACC, CFG, adb)
+    _step_controller = step_controller(ACC, CFG, adb, backend_client=None)
     _step_controller.init_adb()
     texts = _step_controller._get_all_screen_texts_once()
     print(texts)
