@@ -87,7 +87,15 @@
                 {
                     "actionType": "click",
                     "selectors": "clockInAndClockOutBtn",
-                    "waitMs": 15000
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "checkText",
+                    "text": "下班了！\n定位打卡",
+                    "timeout": 12000,
+                    "condition": "exists",
+                    "onTrue":  { "action": "continue" },
+                    "onFalse": { "action": "goto", "stepsName": "logout" }
                 },
                 {
                     "actionType": "click",
@@ -108,7 +116,7 @@
                 {
                     "actionType": "click",
                     "selectors": "logoutConfirmBtn",
-                    "waitMs": 10000
+                    "waitMs": 2000
                 }
             ]
         },
@@ -139,7 +147,15 @@
                 {
                     "actionType": "click",
                     "selectors": "clockInAndClockOutBtn",
-                    "waitMs": 10000
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "checkText",
+                    "text": "您已經打過上下班卡",
+                    "timeout": 12000,
+                    "condition": "exists",
+                    "onTrue":  { "action": "continue" },
+                    "onFalse": { "action": "goto", "stepsName": "logout" }
                 },
                 {
                     "actionType": "click",
