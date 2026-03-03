@@ -7,30 +7,27 @@ from backend_client import BackendClient
 backend_client = BackendClient(BACKEND_BASE_URL, BACKEND_SERVICE_TOKEN)
 # ===== 讀取設定與帳號 =====
 CFG = json.load(open("config.json", "r", encoding="utf-8"))
-ACC = json.load(open("accounts.json", "r", encoding="utf-8"))
+ACC = None
  
 # 依你目前的 adb_utils 用法建立實例
 from adb_utils import adb_utils
 adb = adb_utils(CFG)
 
 from step_controller import step_controller
-# step_controller_instance = step_controller(ACC, CFG, adb)
+step_controller_instance = step_controller(ACC, CFG, adb, backend_client=backend_client)
 
 TEST_RUN = False
-MORNING_START = dtime(8, 30)
-MORNING_END = dtime(9, 30)
-# 怕工作時間不足，下班時間多延後五分鐘
-EVENING_START = dtime(17, 35) 
-EVENING_END = dtime(18, 30)
+MORNING_WINDOW_START = dtime(8, 30)
+MORNING_WINDOW_END   = dtime(9, 30)
+
+EVENING_WINDOW_START = dtime(17, 30)
+EVENING_WINDOW_END   = dtime(18, 30)
+
+POLL_SECONDS = 5  # 每 5 秒掃一次
 
 # 每日執行狀態
-_last_morning_run_date = None
-_last_evening_run_date = None
-
-
-# NEW: 引入台灣假日套件
-from taiwan_holidays.taiwan_calendar import TaiwanCalendar
-TW_CAL = TaiwanCalendar()
+LAST_MORNING_RUN_DATE = None
+LAST_EVENING_RUN_DATE = None
  
 # ===== 小工具 =====
 def _now():
@@ -39,6 +36,25 @@ def _now():
 def _is_in_period(now: datetime, start: dtime, end: dtime) -> bool:
     t = now.time()
     return (t >= start) and (t < end)
+
+def parse_scheduled_at(s: str) -> datetime:
+    # 支援 "YYYY-MM-DD HH:MM:SS" 或 "HH:MM" / "HH:MM:SS"
+    s = (s or "").strip()
+    if not s:
+        raise ValueError("scheduled_at is empty")
+
+    if len(s) <= 8 and ":" in s and "-" not in s:
+        # only time -> assume today local
+        today = datetime.now().strftime("%Y-%m-%d")
+        if len(s) == 5:
+            s = s + ":00"
+        s = f"{today} {s}"
+
+    return datetime.strptime(s, "%Y-%m-%d %H:%M:%S")
+
+def in_window(now: datetime, start: dtime, end: dtime) -> bool:
+    t = now.time()
+    return start <= t <= end
  
 # ===== 排程（每日 08:30、17:30）=====
 def next_run_time(now):
@@ -52,24 +68,6 @@ def next_run_time(now):
     # 今日都過了 → 明天 08:30
     t = (now + timedelta(days=1)).replace(hour=8, minute=30, second=0, microsecond=0)
     return t
-
-def _should_skip_today(now: datetime) -> bool:
-    """
-    使用 taiwan-holidays 的 TaiwanCalendar 判定今天是否「非工作日」。
-    這裡改用 iter_workdays(start_dt, end_dt) 並傳入同一天的起訖 datetime，
-    避免直接餵 date 造成型別錯誤。
-    """
-    d = now.date()
-    start_dt = datetime.combine(d, dtime.min)  # 00:00:00
-    end_dt   = datetime.combine(d, dtime.max)  # 23:59:59.999999
-
-    try:
-        # 若今天是工作日，iter_workdays 會在 [start_dt, end_dt] 範圍內吐出該日一次
-        is_workday = any(TW_CAL.iter_workdays(start_dt, end_dt))
-        return not is_workday  # True → 今天要跳過（假日/周末/調整放假）
-    except Exception:
-        # 保守處理：發生例外時視為跳過，避免誤打卡
-        return True
 
 def fetch_acc_from_backend(now: datetime, period: str = "morning"):
     """
@@ -100,100 +98,113 @@ def backend_should_punch_today(now: datetime) -> bool:
         print(f"[Backend] should-punch-today failed: {e}")
         # 保守：失敗就跳過，避免誤打卡
         return False
- 
+
+def run_window(period: str, start: dtime, end: dtime):
+    """
+    period: "morning" | "evening"
+    視窗內輪詢 scheduled_at <= now 的人，逐個執行一次。
+    """
+    isClockIn = (period == "morning")
+    done_ids = set()
+
+    now = datetime.now()
+    date_str = now.strftime("%Y-%m-%d")
+
+    # 1) 拿排程清單（含 scheduled_at）
+    payload = backend_client.get_punch_today_list(date_str, period)
+    step_controller_instance.set_acc(payload)
+    profiles = payload.get("profiles", []) if isinstance(payload, dict) else payload
+
+    # 2) 預先整理：每個人的 scheduled_at
+    schedule = []
+    for p in profiles:
+        if "scheduled_at" not in p:
+            # 如果後端還沒加 scheduled_at，這裡直接報錯比較好
+            raise RuntimeError("Backend punch-today response missing scheduled_at")
+
+        dt = parse_scheduled_at(p["scheduled_at"])
+        schedule.append((dt, p))
+
+    # 依 scheduled_at 排序（順序自然隨機）
+    schedule.sort(key=lambda x: x[0])
+
+    print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {period} loaded: {len(schedule)} users")
+
+    # 3) 視窗內循環，到點才跑
+    while True:
+        now = datetime.now()
+        if not in_window(now, start, end):
+            print(f"[{now:%Y-%m-%d %H:%M:%S}] leave {period} window")
+            break
+
+        # 找出已到點且未執行的
+        runnable = [p for (dt, p) in schedule if dt <= now and p.get("id") not in done_ids]
+
+        for profile in runnable:
+            uid = profile.get("id")
+            if uid in done_ids:
+                continue
+
+            print(f"[{datetime.now():%H:%M:%S}] run {period} uid={uid} alias={profile.get('alias')} scheduled_at={profile.get('scheduled_at')}")
+            ok = step_controller_instance.run_profile_once(profile, isClockIn=isClockIn)
+            if ok:
+                done_ids.add(uid)
+            else:
+                print(f"[{datetime.now():%H:%M:%S}] run {period} uid={uid} alias={profile.get('alias')} scheduled_at={profile.get('scheduled_at')} failed")
+
+            # 避免同一台模擬器瞬間連續操作太密
+            time.sleep(1)
+
+        # 視窗結束前若全跑完，可提早退出省資源
+        if len(done_ids) == len(schedule):
+            print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {period} done all users")
+            break
+
+        time.sleep(POLL_SECONDS)
+
 def main():
-    global _last_morning_run_date, _last_evening_run_date
- 
     print("Scheduler started: will run once in 08:30–09:30 and once in 17:30–18:30 daily. (Ctrl+C to exit)")
     if TEST_RUN:
         now = _now()
-        backend_client.connect()
-        backend_should_punch_today(now)
-        ACC = fetch_acc_from_backend(now, period="evening")
-        step_controller_instance = step_controller(ACC, CFG, adb, backend_client=backend_client)
-        step_controller_instance.run_all_profiles_once(False)
-        backend_client.close()
+        run_window("morning", dtime(17, 28), dtime(18, 0))
         exit(0)
  
     while True:
-        now = _now()
-        today = now.date()
-        print("The time is ", now)
-        backend_client.connect()
+        now = datetime.now()
 
-        # ==== 新增：若今天不是工作日（含周末/國定假日/調整放假），整天跳過 ====
+        # 先用後端 gate 判斷今天要不要打卡（週末/假日跳過）
         if not backend_should_punch_today(now):
-            # 睡到明天 00:05 再繼續（避開跨日瞬間抖動）
             tomorrow = (now + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
             sleep_s = max(30, int((tomorrow - now).total_seconds()))
-            print(f"[{now:%Y-%m-%d %H:%M:%S}] Skip day (TW holiday/weekend). Sleep {sleep_s}s.")
+            print(f"[{now:%Y-%m-%d %H:%M:%S}] Skip day. Sleep {sleep_s}s")
             time.sleep(sleep_s)
             continue
- 
-        # ==== 新增：跨天重置（確保隔天能再跑一次） ====
-        if _last_morning_run_date is not None and _last_morning_run_date != today:
-            _last_morning_run_date = None
-        if _last_evening_run_date is not None and _last_evening_run_date != today:
-            _last_evening_run_date = None
- 
-        # 早上視窗
-        if _is_in_period(now, MORNING_START, MORNING_END):
-            if _last_morning_run_date != today:
-                print(f"[{now:%Y-%m-%d %H:%M:%S}] Morning window hit. Running once...")
 
-                # ✅ 1) 先從後端拿今天清單（代替 ACC）
-                ACC = fetch_acc_from_backend(now, period="morning")
+        # morning 視窗：到了才進
+        now = datetime.now()
+        if now.time() < MORNING_WINDOW_START:
+            t = now.replace(hour=MORNING_WINDOW_START.hour, minute=MORNING_WINDOW_START.minute, second=0, microsecond=0)
+            sleep_s = max(1, int((t - now).total_seconds()))
+            print(f"Wait for morning window {sleep_s}s")
+            time.sleep(sleep_s)
 
-                if not ACC:
-                    print(f"[{now:%Y-%m-%d %H:%M:%S}] No users to punch today (ACC empty). Skip.")
-                    _last_morning_run_date = today
-                    time.sleep(15)
-                    continue
+        run_window("morning", MORNING_WINDOW_START, MORNING_WINDOW_END)
 
-                # ✅ 2) 用最新 ACC 重建 controller（避免吃到舊資料）
-                step_controller_instance = step_controller(ACC, CFG, adb, backend_client=backend_client)
+        # 等到 evening
+        now = datetime.now()
+        if now.time() < EVENING_WINDOW_START:
+            t = now.replace(hour=EVENING_WINDOW_START.hour, minute=EVENING_WINDOW_START.minute, second=0, microsecond=0)
+            sleep_s = max(1, int((t - now).total_seconds()))
+            print(f"Wait for evening window {sleep_s}s")
+            time.sleep(sleep_s)
 
-                # ✅ 3) 開始跑
-                step_controller_instance.run_all_profiles_once(True)
+        run_window("evening", EVENING_WINDOW_START, EVENING_WINDOW_END)
 
-                _last_morning_run_date = today
-            else:
-                time.sleep(15)
-                continue
- 
-        # 晚上視窗
-        if _is_in_period(now, EVENING_START, EVENING_END):
-            if _last_evening_run_date != today:
-                print(f"[{now:%Y-%m-%d %H:%M:%S}] Evening window hit. Running once...")
-
-                ACC = fetch_acc_from_backend(now, period="evening")
-
-                if not ACC:
-                    print(f"[{now:%Y-%m-%d %H:%M:%S}] No users to punch today (ACC empty). Skip.")
-                    _last_evening_run_date = today
-                    time.sleep(15)
-                    continue
-
-                step_controller_instance = step_controller(ACC, CFG, adb, backend_client=backend_client)
-                step_controller_instance.run_all_profiles_once(False)
-
-                _last_evening_run_date = today
-            else:
-                time.sleep(15)
-                continue
- 
-        # 非視窗：計算下一個邊界，睡一段時間以省資源
-        candidates = []
-        for h, m in [(MORNING_START.hour,MORNING_START.minute), (MORNING_END.hour,MORNING_END.minute), (EVENING_START.hour,EVENING_START.minute), (EVENING_END.hour,EVENING_END.minute)]:
-            t = now.replace(hour=h, minute=m, second=0, microsecond=0)
-            if t <= now:
-                t += timedelta(days=1)
-            candidates.append(t)
-        next_tick = min(candidates)
-        sleep_s = max(30, int((next_tick - now).total_seconds() // 2))
-        next_run_time = (now + timedelta(seconds=sleep_s)).strftime("%Y-%m-%d %H:%M:%S")
-        print(f"Next run will start after {sleep_s} second, next run time: {next_run_time}")
-        backend_client.close()
+        # 一天結束：睡到明天 08:30
+        now = datetime.now()
+        tomorrow_morning = (now + timedelta(days=1)).replace(hour=8, minute=30, second=0, microsecond=0)
+        sleep_s = max(30, int((tomorrow_morning - now).total_seconds()))
+        print(f"Day done. Sleep to next day: {sleep_s}s")
         time.sleep(sleep_s)
  
  

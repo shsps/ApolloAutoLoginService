@@ -2,7 +2,6 @@ import json
 import time
 import re
 from datetime import datetime, time as dtime, timedelta
-import encrypt_utils
 from adb_utils import adb_utils
 from backend_client import BackendClient
 
@@ -17,6 +16,9 @@ class step_controller:
     def _sleep_ms(self, ms):
         if ms:
             time.sleep(int(ms) / 1000.0)
+
+    def set_acc(self, acc):
+        self.ACC = acc
  
     def init_adb(self):
         # 環境準備一次即可
@@ -38,10 +40,7 @@ class step_controller:
         def repl(m):
             key = m.group(1)
             if key in profile:
-                if need_to_decrypt == True:
-                    return encrypt_utils.decrypt(str(profile[key]))
-                else:
-                    return str(profile[key])
+                return str(profile[key])
             # 允許常見別名
             alias_map = {
                 "user": "account",
@@ -49,10 +48,7 @@ class step_controller:
                 "pwd": "password",
             }
             if key in alias_map and alias_map[key] in profile:
-                if need_to_decrypt == True:
-                    return encrypt_utils.decrypt(profile[alias_map[key]])
-                else:
-                    return str(profile[alias_map[key]])
+                return str(profile[alias_map[key]])
             raise KeyError(f"未知模板變數: '{key}'（來源: '{template}'）")
         return self._placeholder_pattern.sub(repl, template)
     
@@ -315,7 +311,68 @@ class step_controller:
                 if clock_out_result:
                     self.backend_client.report_punch_result(p.get("id"), datetime.now().strftime("%Y-%m-%d"), "evening", "success", reason="ok", message="...")
 
-            time.sleep(0.3)            
+            time.sleep(0.3)    
+    
+    def run_profile_once(self, profile: dict, isClockIn: bool) -> bool:
+        """
+        單一 profile 執行一次（signIn + clockIn/clockOut），並回報後端結果。
+        回傳 True=clockIn/clockOut 成功，False=失敗
+        """
+        try:
+            self.run_steps_for_profile(profile, "signIn")
+            if isClockIn:
+                ok = self.run_steps_for_profile(profile, "clockIn")
+                if ok:
+                    self.backend_client.report_punch_result(
+                        profile.get("id"),
+                        datetime.now().strftime("%Y-%m-%d"),
+                        "morning",
+                        "success",
+                        reason="ok",
+                        message="...",
+                    )
+                else:
+                    self.backend_client.report_punch_result(
+                        profile.get("id"),
+                        datetime.now().strftime("%Y-%m-%d"),
+                        "morning",
+                        "fail",
+                        reason="clockIn_failed",
+                        message="...",
+                    )
+                return bool(ok)
+            else:
+                ok = self.run_steps_for_profile(profile, "clockOut")
+                if ok:
+                    self.backend_client.report_punch_result(
+                        profile.get("id"),
+                        datetime.now().strftime("%Y-%m-%d"),
+                        "evening",
+                        "success",
+                        reason="ok",
+                        message="...",
+                    )
+                else:
+                    self.backend_client.report_punch_result(
+                        profile.get("id"),
+                        datetime.now().strftime("%Y-%m-%d"),
+                        "evening",
+                        "fail",
+                        reason="clockOut_failed",
+                        message="...",
+                    )
+                return bool(ok)
+        except Exception as e:
+            # 這裡保守再回報一次
+            self.backend_client.report_punch_result(
+                profile.get("id"),
+                datetime.now().strftime("%Y-%m-%d"),
+                "morning" if isClockIn else "evening",
+                "fail",
+                reason=str(e),
+                message="...",
+            )
+            return False
 
 if __name__ == "__main__":
     # ===== 讀取設定與帳號 =====
