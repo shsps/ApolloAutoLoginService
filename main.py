@@ -147,10 +147,10 @@ def run_window(period: str, start: dtime, end: dtime):
 
             print(f"[{datetime.now():%H:%M:%S}] run {period} uid={uid} alias={profile.get('alias')} scheduled_at={profile.get('scheduled_at')}")
             ok = step_controller_instance.run_profile_once(profile, isClockIn=isClockIn)
-            if ok:
-                done_ids.add(uid)
-            else:
+            if not ok:
                 print(f"[{datetime.now():%H:%M:%S}] run {period} uid={uid} alias={profile.get('alias')} scheduled_at={profile.get('scheduled_at')} failed")
+            
+            done_ids.add(uid)
 
             # 避免同一台模擬器瞬間連續操作太密
             time.sleep(1)
