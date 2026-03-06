@@ -63,22 +63,57 @@ class step_controller:
         if isinstance(texts, tuple):
             texts = texts[0]
         return texts or []
-    
-    def wait_for_text(self, text: str, timeout_ms: int) -> bool:
+
+    def _normalize_text(self, s: str) -> str:
         """
-        在 timeout 內輪詢 XML 文字是否包含指定片段（子字串比對，區分大小寫）。
-        若你希望不區分大小寫，可改為 'text.lower() in t.lower()'。
+        模糊比對用的正規化：
+        - strip 前後空白
+        - 將各種空白（空格/換行/Tab）壓成單一空格
+        - 可視需求：轉小寫（目前先不做大小寫，避免中文/英文混雜誤判）
+        """
+        if s is None:
+            return ""
+        s = s.strip()
+        s = re.sub(r"\s+", " ", s)  # 把 \n \r \t 連續空白壓成空格
+        return s
+    
+    def wait_for_text(self, text: str, timeout_ms: int, fuzzy: bool = False) -> bool:
+        """
+        在 timeout 內輪詢 XML 文字是否符合指定片段。
+        - fuzzy=False：維持舊行為（子字串包含）
+        - fuzzy=True ：做正規化後的子字串包含（忽略換行/多空白）
         """
         deadline = time.time() + max(0.05, timeout_ms / 1000.0)
+
+        # 預先準備 target
+        target = text or ""
+        target_norm = self._normalize_text(target) if fuzzy else target
+
         while time.time() < deadline:
             try:
                 texts = self._get_all_screen_texts_once()
             except Exception:
                 texts = []
+
+            # 你原本會 print(texts)，我保留
             print(texts)
-            if any(text in t for t in texts):
-                return True
+
+            if not texts:
+                time.sleep(0.4)
+                continue
+
+            if not fuzzy:
+                # 舊行為：target 是某段文字，只要出現在任何 t 中就算找到
+                if any(target in t for t in texts):
+                    return True
+            else:
+                # 模糊：把來源文字也 normalize 後再做包含比對
+                for t in texts:
+                    if target_norm and target_norm in self._normalize_text(t):
+                        return True
+
             time.sleep(0.4)
+
         return False
     
     def exec_click(self, selector_key: str, step_wait_ms: int | None):
@@ -140,12 +175,10 @@ class step_controller:
         self.adb.input_text(text)
         self._sleep_ms(step_wait_ms)
     
-    def exec_check_text(self, target_text: str, timeout_ms: int):
-        ok = self.wait_for_text(target_text, timeout_ms=timeout_ms)
-        print(f"  - checkText: '{target_text}' -> {ok}")
+    def exec_check_text(self, target_text: str, timeout_ms: int, fuzzy: bool = False):
+        ok = self.wait_for_text(target_text, timeout_ms=timeout_ms, fuzzy=fuzzy)
+        print(f" - checkText: '{target_text}' (fuzzy={fuzzy}) -> {ok}")
         return ok
-        # if not ok:
-        #     raise TimeoutError(f"等待文字 '{target_text}' 逾時（{timeout_ms} ms）")
 
     def exec_input_key_event(self, keycode: int, step_wait_ms: int | None):
         self.adb.input_key_event(keycode)
@@ -159,10 +192,7 @@ class step_controller:
         duration: int | None = None,
         value: str | None = None,
         timeout: int | None = None,
-        *,
-        condition: str | None = None,
-        on_true: dict | None = None,
-        on_false: dict | None = None,
+        step: dict | None = None,
     ) -> dict:
         """
         回傳流程控制：
@@ -196,13 +226,13 @@ class step_controller:
             if timeout is None:
                 raise ValueError("checkText 需要提供 timeout")
 
-            found = self.exec_check_text(value, timeout)
-            cond = (condition or "exists").lower()
+            found = self.exec_check_text(value, timeout, fuzzy=bool(step.get("isFuzzyMatching", False)))
+            cond = (step.get("condition") or "exists").lower()
             if cond not in ("exists", "notexists"):
                 raise ValueError("checkText.condition 僅允許 'exists' 或 'notExists'")
 
             condition_met = found if cond == "exists" else (not found)
-            branch = on_true if condition_met else on_false
+            branch = step.get("onTrue") if condition_met else step.get("onFalse")
 
             if isinstance(branch, dict) and branch.get("action") == "goto":
                 steps_name = branch.get("stepsName")
@@ -261,16 +291,14 @@ class step_controller:
                 elif actionType == "scroll":
                     duration_ms = int(step.get("duration", 0) or 0)  # ✅ 改用正確拼字
 
-                print(f"[STEP {i+1:02d}] actionType={actionType} selectors={selectors_key} waitMs={wait_ms}")
+                print(f"[STEP {i+1:02d}]({datetime.now().strftime('%Y-%m-%d %H:%M:%S')}) actionType={actionType} selectors={selectors_key} waitMs={wait_ms}")
 
                 ctrl = self.run_step(
                     actionType, selectors_key, wait_ms,
                     duration=duration_ms,
                     value=value,
                     timeout=timeout,
-                    condition=step.get("condition"),
-                    on_true=step.get("onTrue"),
-                    on_false=step.get("onFalse"),
+                    step=step,
                 )
 
                 if ctrl.get("action") == "goto":

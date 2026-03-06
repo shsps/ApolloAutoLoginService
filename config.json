@@ -16,7 +16,8 @@
         "profileBtn": {"x": 1050,"y": 100},
         "profileScrollDown": {"x1": 1000,"y1": 1450,"x2": 1000,"y2": 200},
         "logoutBtn": {"x": 350,"y": 1700},
-        "logoutConfirmBtn": {"x": 950,"y": 1050}
+        "logoutConfirmBtn": {"x": 950,"y": 1050},
+        "clockInBackBtn": {"x": 50,"y": 50}
     },
     "stepsLibrary": {
         "signIn": {
@@ -81,7 +82,16 @@
                 {
                     "actionType": "click",
                     "selectors": "goToClockInBtn",
-                    "waitMs": 5000
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "checkText",
+                    "text": "衡陽路辦公室",
+                    "timeout": 20000,
+                    "condition": "exists",
+                    "isFuzzyMatching": true,
+                    "onTrue": { "action": "continue" },
+                    "onFalse": { "action": "goto", "stepsName": "logoutFromClockIn" }
                 },
                 {
                     "actionType": "click",
@@ -141,7 +151,16 @@
                 {
                     "actionType": "click",
                     "selectors": "goToClockInBtn",
-                    "waitMs": 5000
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "checkText",
+                    "text": "衡陽路辦公室",
+                    "timeout": 20000,
+                    "condition": "exists",
+                    "isFuzzyMatching": true,
+                    "onTrue": { "action": "continue" },
+                    "onFalse": { "action": "goto", "stepsName": "logoutFromClockIn" }
                 },
                 {
                     "actionType": "click",
@@ -200,6 +219,36 @@
         },
         "logout": {
             "steps":[
+                {
+                    "actionType": "click",
+                    "selectors": "profileBtn",
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "scroll",
+                    "selectors": "profileScrollDown",
+                    "duration": 300,
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "click",
+                    "selectors": "logoutBtn",
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "click",
+                    "selectors": "logoutConfirmBtn",
+                    "waitMs": 2000
+                }
+            ]
+        },
+        "logoutFromClockIn": {
+            "steps":[
+                {
+                    "actionType": "click",
+                    "selectors": "clockInBackBtn",
+                    "waitMs": 1000
+                },
                 {
                     "actionType": "click",
                     "selectors": "profileBtn",
