@@ -252,9 +252,13 @@ class step_controller:
         else:
             raise ValueError(f"不支援的 actionType='{actionType}'")
     
-    def run_steps_for_profile(self, profile: dict, stepsName: str):
+    def run_steps_for_profile(self, profile: dict, stepsName: str) -> bool:
+        """
+        執行 stepsName 流程，回傳 True=正常執行完畢，False=執行過程中發生錯誤
+        """
         self.init_adb()
         print(f"\n==== 開始執行 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} ====")
+        errorStepNames = ["errorIfLoginFailed"]
         try:
             steps = self.CFG.get("stepsLibrary", {}).get(stepsName, {}).get("steps", [])
             if type(steps) is not list:
@@ -308,11 +312,10 @@ class step_controller:
                     if not next_steps:
                         raise KeyError(f"stepsLibrary '{target}' 不存在或 steps 為空")
 
-                    if stepsName == "errorIfLoginFailed":
-                        self.backend_client.report_punch_result(profile.get("id"), datetime.now().strftime("%Y-%m-%d"), "fail", reason="errorIfLoginFailed", message="...")
+                    if stepsName in errorStepNames:
+                        self.backend_client.report_punch_result(profile.get("id"), datetime.now().strftime("%Y-%m-%d"), "fail", reason=stepsName, message="...")
                     # 遞迴執行後直接返回，避免繼續跑當前流程
-                    self.run_steps_for_profile(profile, target)
-                    return
+                    return self.run_steps_for_profile(profile, target)
 
                 # 繼續下一步
                 i += 1
