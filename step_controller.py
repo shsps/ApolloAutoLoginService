@@ -258,7 +258,7 @@ class step_controller:
         """
         self.init_adb()
         print(f"\n==== 開始執行 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} ====")
-        errorStepNames = ["errorIfLoginFailed"]
+        errorStepNames = ["errorIfLoginFailed", "logoutFromClockIn", "justSendFailReport"]
         try:
             steps = self.CFG.get("stepsLibrary", {}).get(stepsName, {}).get("steps", [])
             if type(steps) is not list:
@@ -312,8 +312,8 @@ class step_controller:
                     if not next_steps:
                         raise KeyError(f"stepsLibrary '{target}' 不存在或 steps 為空")
 
-                    if stepsName in errorStepNames:
-                        self.backend_client.report_punch_result(profile.get("id"), datetime.now().strftime("%Y-%m-%d"), "fail", reason=stepsName, message="...")
+                    if target in errorStepNames:
+                        return False
                     # 遞迴執行後直接返回，避免繼續跑當前流程
                     return self.run_steps_for_profile(profile, target)
 
@@ -325,7 +325,6 @@ class step_controller:
 
         except Exception as e:
             print(f"**** 失敗 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} error={e}")
-            self.backend_client.report_punch_result(profile.get("id"), datetime.now().strftime("%Y-%m-%d"), "fail", reason=str(e), message="...")
             return False
 
     

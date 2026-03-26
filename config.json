@@ -20,7 +20,8 @@
         "clockInBackBtn": {"x": 50,"y": 50},
         "overTimeBtn1": {"x": 500,"y": 1850},
         "overTimeBtn2": {"x": 500,"y": 1450},
-        "overTimeConfirmBtn": {"x": 1000,"y": 1850}
+        "overTimeConfirmBtn": {"x": 1000,"y": 1850},
+        "zeroBtn": {"x": 0,"y": 0}
     },
     "stepsLibrary": {
         "signIn": {
@@ -129,6 +130,14 @@
                     "actionType": "click",
                     "selectors": "logoutConfirmBtn",
                     "waitMs": 2000
+                },
+                {
+                    "actionType": "checkText",
+                    "text": "Microsoft",
+                    "timeout": 60000,
+                    "condition": "exists",
+                    "onTrue":  { "action": "continue" },
+                    "onFalse": { "action": "goto", "stepsName": "justSendFailReport" }
                 }
             ]
         },
@@ -207,6 +216,14 @@
                     "actionType": "click",
                     "selectors": "logoutConfirmBtn",
                     "waitMs": 2000
+                },
+                {
+                    "actionType": "checkText",
+                    "text": "Microsoft",
+                    "timeout": 60000,
+                    "condition": "exists",
+                    "onTrue":  { "action": "continue" },
+                    "onFalse": { "action": "goto", "stepsName": "justSendFailReport" }
                 }
             ]
         },
@@ -329,6 +346,15 @@
                     "actionType": "click",
                     "selectors": "logoutConfirmBtn",
                     "waitMs": 2000
+                }
+            ]
+        },
+        "justSendFailReport": {
+            "steps":[
+                {
+                    "actionType": "click",
+                    "selectors": "zeroBtn",
+                    "waitMs": 1000
                 }
             ]
         }
