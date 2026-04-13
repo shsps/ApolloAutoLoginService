@@ -279,6 +279,11 @@
             "steps":[
                 {
                     "actionType": "click",
+                    "selectors": "clockInAndClockOutBtn",
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "click",
                     "selectors": "accountClearBtn",
                     "waitMs": 1000
                 },
