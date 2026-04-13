@@ -414,14 +414,24 @@ if __name__ == "__main__":
     # 依你目前的 adb_utils 用法建立實例
     from adb_utils import adb_utils
     adb = adb_utils(CFG)
-    _step_controller = step_controller(ACC, CFG, adb, backend_client=None)
+    from settings import BACKEND_BASE_URL, BACKEND_SERVICE_TOKEN
+    backend_client = BackendClient(BACKEND_BASE_URL, BACKEND_SERVICE_TOKEN)
+    _step_controller = step_controller(ACC, CFG, adb, backend_client=backend_client)
     _step_controller.init_adb()
     # 測試抓取畫面上的文字
     # texts = _step_controller._get_all_screen_texts_once()
     # print(texts)
+
     # 測試執行流程
     # ok = _step_controller.run_profile_once(test_profile, isClockIn=True)
     # print(ok)
+
     # 測試執行流程
-    ok = _step_controller.run_steps_for_profile(test_profile, "errorIfLoginFailed")
+    # ok = _step_controller.run_steps_for_profile(test_profile, "errorIfLoginFailed")
+    # print(ok)
+
+    # 測試流程+抓取測試人員
+    test_punch = _step_controller.backend_client.get_test_punch(2)
+    test_profile = test_punch.get("profiles")[0]
+    ok = _step_controller.run_steps_for_profile(test_profile, "signIn")
     print(ok)
