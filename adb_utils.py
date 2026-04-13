@@ -63,7 +63,7 @@ class adb_utils:
             raise ValueError("keycode is null")
         if keycode < 0 or keycode > 10000:
             raise ValueError("keycode is out of range")
-        self.sh(f"am broadcast -a ADB_INPUT_CODE --ei code {keycode}")
+        self.sh(f"input keyevent {keycode}")
     
     def tap(self, x, y):
         self.sh(f"input tap {int(x)} {int(y)}")

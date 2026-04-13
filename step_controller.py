@@ -311,20 +311,21 @@ class step_controller:
                     next_steps = lib.get("steps", [])
                     if not next_steps:
                         raise KeyError(f"stepsLibrary '{target}' 不存在或 steps 為空")
-
-                    if target in errorStepNames:
-                        return False
+                    
                     # 遞迴執行後直接返回，避免繼續跑當前流程
                     return self.run_steps_for_profile(profile, target)
 
                 # 繼續下一步
                 i += 1
 
+            if stepsName in errorStepNames:
+                print(f"**** 失敗 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName}")
+                return False
             print(f"==== 成功 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} ====")
             return True
 
         except Exception as e:
-            print(f"**** 失敗 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} error={e}")
+            print(f"**** 錯誤 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} error={e}")
             return False
 
     
@@ -407,12 +408,30 @@ class step_controller:
 if __name__ == "__main__":
     # ===== 讀取設定與帳號 =====
     CFG = json.load(open("config.json", "r", encoding="utf-8"))
-    ACC = json.load(open("accounts.json", "r", encoding="utf-8"))
+    ACC = None
+    test_profile = {'alias': 'cliffchu', 'account': 'sunghua.chu@centific.com', 'password': '123', 'id': 2, 'scheduled_at': '2026-04-13 08:51:00'}
     
     # 依你目前的 adb_utils 用法建立實例
     from adb_utils import adb_utils
     adb = adb_utils(CFG)
-    _step_controller = step_controller(ACC, CFG, adb, backend_client=None)
+    from settings import BACKEND_BASE_URL, BACKEND_SERVICE_TOKEN
+    backend_client = BackendClient(BACKEND_BASE_URL, BACKEND_SERVICE_TOKEN)
+    _step_controller = step_controller(ACC, CFG, adb, backend_client=backend_client)
     _step_controller.init_adb()
-    texts = _step_controller._get_all_screen_texts_once()
-    print(texts)
+    # 測試抓取畫面上的文字
+    # texts = _step_controller._get_all_screen_texts_once()
+    # print(texts)
+
+    # 測試執行流程
+    # ok = _step_controller.run_profile_once(test_profile, isClockIn=True)
+    # print(ok)
+
+    # 測試執行流程
+    # ok = _step_controller.run_steps_for_profile(test_profile, "errorIfLoginFailed")
+    # print(ok)
+
+    # 測試流程+抓取測試人員
+    test_punch = _step_controller.backend_client.get_test_punch(2)
+    test_profile = test_punch.get("profiles")[0]
+    ok = _step_controller.run_steps_for_profile(test_profile, "signIn")
+    print(ok)

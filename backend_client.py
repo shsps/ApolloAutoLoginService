@@ -49,3 +49,13 @@ class BackendClient:
         payload = {"user_id": user_id, "date": date, "period": period, "status": status, "reason": reason, "message": message}
         resp = self.client.post(f"{self.base_url}/service/punch-result", headers=headers, json=payload)
         resp.raise_for_status()
+
+    def get_test_punch(self, user_id: int) -> dict:
+        if self.client is None:
+            self.connect()
+        
+        headers = {"X-Service-Token": self.service_token}
+        params = {"user_id": user_id}
+        resp = self.client.get(f"{self.base_url}/service/test-punch", headers=headers, params=params)
+        resp.raise_for_status()
+        return resp.json()
