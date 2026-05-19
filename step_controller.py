@@ -257,8 +257,8 @@ class step_controller:
         執行 stepsName 流程，回傳 True=正常執行完畢，False=執行過程中發生錯誤
         """
         self.init_adb()
-        print(f"\n==== 開始執行 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} ====")
-        errorStepNames = ["errorIfLoginFailed", "logoutFromClockIn", "justSendFailReport"]
+        print(f"\n==== 開始執行 alias={profile.get('alias', '(no-alias)') if profile else '(no-profile)'} stepsName={stepsName} ====")
+        errorStepNames = ["errorIfLoginFailed", "logoutFromClockIn", "justSendFailReport", "simulatorLaunchFailed"]
         try:
             steps = self.CFG.get("stepsLibrary", {}).get(stepsName, {}).get("steps", [])
             if type(steps) is not list:
@@ -319,13 +319,13 @@ class step_controller:
                 i += 1
 
             if stepsName in errorStepNames:
-                print(f"**** 失敗 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName}")
+                print(f"**** 失敗 alias={profile.get('alias', '(no-alias)') if profile else '(no-profile)'} stepsName={stepsName}")
                 return False
-            print(f"==== 成功 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} ====")
+            print(f"==== 成功 alias={profile.get('alias', '(no-alias)') if profile else '(no-profile)'} stepsName={stepsName} ====")
             return True
 
         except Exception as e:
-            print(f"**** 錯誤 alias={profile.get('alias', '(no-alias)')} stepsName={stepsName} error={e}")
+            print(f"**** 錯誤 alias={profile.get('alias', '(no-alias)') if profile else '(no-profile)'} stepsName={stepsName} error={e}")
             return False
 
     
