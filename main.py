@@ -168,6 +168,11 @@ def main():
         now = _now()
         run_window("morning", dtime(17, 28), dtime(18, 0))
         exit(0)
+
+    checkApolloLaunch = step_controller_instance.run_steps_for_profile(None, "simulatorLaunch")
+    if not checkApolloLaunch:
+        print("Apollo Launch Failed")
+        exit(0)
  
     while True:
         now = datetime.now()

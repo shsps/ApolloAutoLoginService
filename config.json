@@ -21,9 +21,33 @@
         "overTimeBtn1": {"x": 500,"y": 1850},
         "overTimeBtn2": {"x": 500,"y": 1450},
         "overTimeConfirmBtn": {"x": 1000,"y": 1850},
-        "zeroBtn": {"x": 0,"y": 0}
+        "zeroBtn": {"x": 0,"y": 0},
+        "apolloApplicationBtn": {"x": 900,"y": 300}
     },
     "stepsLibrary": {
+        "simulatorLaunch": {
+            "steps":[
+                {
+                    "actionType": "inputKeyEvent",
+                    "keycode": 3,
+                    "waitMs": 1000
+                },
+                {
+                    "actionType": "checkText",
+                    "text": "searchbar",
+                    "timeout": 10000,
+                    "condition": "exists",
+                    "onTrue":  { "action": "continue" },
+                    "onFalse": { "action": "goto", "stepsName": "justSendFailReport" }
+
+                },
+                {
+                    "actionType": "click",
+                    "selectors": "apolloApplicationBtn",
+                    "waitMs": 5000
+                }
+            ]
+        },
         "signIn": {
             "steps":[
                 {
